@@ -37,16 +37,6 @@
       font-weight: 700;
     }
 
-    .session-pill {
-      font-size: 11px;
-      font-weight: 700;
-      color: #374151;
-      background: #e5e7eb;
-      padding: 4px 8px;
-      border-radius: 999px;
-      margin-left: 8px;
-    }
-
     .card {
       background: var(--card);
       padding: 20px;
@@ -108,6 +98,37 @@
     .muted {
       color: var(--muted);
       font-size: 13px;
+    }
+
+    .link-banner {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      color: #1e3a8a;
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 12px;
+      word-break: break-all;
+    }
+
+    .link-banner-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+    }
+
+    .btn-mini {
+      padding: 6px 10px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
     }
 
     .option-list {
@@ -211,16 +232,16 @@
       border: 1px solid #fecaca;
       background: #fef2f2;
       color: #991b1b;
-      padding: 28px 18px;
+      padding: 24px 18px;
       border-radius: 12px;
       text-align: center;
     }
 
     .error-title-big {
-      font-size: 36px;
+      font-size: 32px;
       font-weight: 900;
       margin: 0;
-      letter-spacing: 2px;
+      letter-spacing: 1px;
     }
 
     .key-box {
@@ -263,13 +284,11 @@
 <body>
   <div class="container">
     <div class="topbar">
-      <div>
-        <span>Payment</span>
-        <span id="codigo-sesion-badge" class="session-pill hidden"></span>
-      </div>
+      <span>Payment</span>
       <span class="muted">COP</span>
     </div>
 
+    <!-- Paso 0: Configuración inicial -->
     <section id="vista-datos" class="card">
       <div class="muted">Configuración del cobro</div>
       <div class="monto" id="preview-monto">$147,000</div>
@@ -292,7 +311,16 @@
       <button type="button" class="btn" id="btn-continuar-metodos">Continuar a métodos de pago</button>
     </section>
 
+    <!-- Paso 1: Selección de método -->
     <section id="vista-metodos" class="hidden">
+      <div id="link-banner" class="link-banner hidden">
+        <div><strong>Nuevo enlace copiado:</strong> <span id="estado-copiado">Listo</span></div>
+        <div class="link-banner-row">
+          <span id="texto-link-generado"></span>
+          <button type="button" class="btn-mini" id="btn-copiar-link">Copiar</button>
+        </div>
+      </div>
+
       <div class="card">
         <div class="muted">Monto</div>
         <div class="monto" id="resumen-monto">$147,000</div>
@@ -337,6 +365,7 @@
       </div>
     </section>
 
+    <!-- Flujo PSE: selección de banco -->
     <section id="vista-pse-bancos" class="card hidden">
       <h3 style="margin-top: 0;">PSE — Selecciona tu banco</h3>
       <div class="field">
@@ -364,6 +393,7 @@
       <button type="button" class="btn" id="btn-ir-llave">Continuar</button>
     </section>
 
+    <!-- Flujo PSE: generar llave -->
     <section id="vista-pse-llave" class="card-metodo hidden">
       <div class="logo-breb-container">
         <span class="logo-breb-texto">Bre-B</span>
@@ -383,6 +413,7 @@
       </div>
     </section>
 
+    <!-- Flujo NEQUI -->
     <section id="vista-nequi" class="card hidden">
       <h3 style="margin-top: 0;">Pago con Nequi</h3>
       <div class="muted" style="margin-bottom: 12px;">Monto a pagar: <strong id="nequi-monto-texto">$147,000</strong></div>
@@ -418,6 +449,7 @@
       <button type="button" class="btn" id="btn-pagar-nequi">Pagar</button>
     </section>
 
+    <!-- Flujo NEQUI: espera de autorización -->
     <section id="vista-nequi-espera" class="card hidden" style="text-align: center;">
       <h3 style="margin-top: 0;">Autorización pendiente</h3>
       <p style="line-height: 1.6; margin-bottom: 0;">
@@ -426,6 +458,7 @@
       </p>
     </section>
 
+    <!-- Flujo BRE_B_QR -->
     <section id="vista-breb" class="qr-box hidden">
       <div class="logo-breb-container">
         <span class="logo-breb-texto">Bre-B</span>
@@ -438,6 +471,7 @@
       <img src="qr-breb.png" alt="Código QR Bre-B" />
     </section>
 
+    <!-- Flujo EFECTY -->
     <section id="vista-efecty" class="hidden">
       <div class="error-box">
         <h3 style="margin-top: 0;">Error - Fuera de servicio</h3>
@@ -445,6 +479,7 @@
       </div>
     </section>
 
+    <!-- Pantalla de bloqueo si intentan regresar atrás -->
     <section id="vista-error" class="hidden">
       <div class="error-box">
         <p class="error-title-big">ERROR</p>
@@ -465,105 +500,88 @@
       'vista-error'
     ];
 
-    const STORAGE_KEY = 'pago_sesion_activa_v2';
-    const montoInput = document.getElementById('monto-cobro');
-
-    let estado = {
-      code: '',
-      step: 'vista-datos',
-      nombreCliente: '',
-      montoCobro: 147000,
-      llavePago: '0093378214',
-      banco: ''
-    };
+    const STORAGE_PREFIX = 'pago_link_';
+    let procesoBloqueado = false;
+    let ultimoLinkGenerado = '';
+    let nombreCliente = '';
+    let montoCobro = 147000;
+    let llavePago = '0093378214';
 
     function generarCodigoUnico() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      let token = '';
-      if (window.crypto && window.crypto.getRandomValues) {
-        const arr = new Uint8Array(10);
-        window.crypto.getRandomValues(arr);
-        for (let i = 0; i < arr.length; i++) {
-          token += chars[arr[i] % chars.length];
-        }
-      } else {
-        for (let i = 0; i < 10; i++) {
-          token += chars[Math.floor(Math.random() * chars.length)];
-        }
+      let out = '';
+      for (let i = 0; i < 10; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
       }
-      return 'PAY-' + token;
+      return 'PAY-' + out;
     }
 
-    function guardarEstado() {
-      try {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
-      } catch (_) {}
+    function construirLinkUnico(code, step, datos) {
+      const payload = btoa(unescape(encodeURIComponent(JSON.stringify({ code, step, ...datos }))));
+      const base = window.location.href.split('?')[0].split('#')[0];
+      return `${base}?link=${encodeURIComponent(code)}&d=${encodeURIComponent(payload)}#step=${encodeURIComponent(step)}`;
     }
 
-    function actualizarUrlUnica(code, step) {
+    async function copiarAlPortapapeles(texto) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(texto);
+          return true;
+        } catch (_) {}
+      }
+      const ta = document.createElement('textarea');
+      ta.value = texto;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
       try {
-        const base = window.location.pathname || 'index.html';
-        const nuevaUrl = `${base}?link=${encodeURIComponent(code)}#step=${encodeURIComponent(step)}`;
-        window.history.replaceState({ code, step }, '', nuevaUrl);
-        window.history.pushState({ code, step, guard: true }, '', nuevaUrl);
+        ok = document.execCommand('copy');
       } catch (_) {}
+      document.body.removeChild(ta);
+      return ok;
     }
+
+    function mostrarVista(id) {
+      vistas.forEach(v => {
+        document.getElementById(v).classList.toggle('hidden', v !== id);
+      });
+      if (id !== 'vista-datos' && id !== 'vista-error') {
+        procesoBloqueado = true;
+        history.pushState({ paso: id }, '', location.href);
+      }
+    }
+
+    window.addEventListener('popstate', () => {
+      if (procesoBloqueado) {
+        mostrarVista('vista-error');
+        history.pushState({ paso: 'vista-error' }, '', location.href);
+      }
+    });
 
     function formatCOP(valor) {
       const num = Number(valor) || 0;
       return '$' + num.toLocaleString('en-US', { maximumFractionDigits: 0 });
     }
 
-    function sincronizarUI() {
-      const montoFmt = formatCOP(estado.montoCobro);
-      document.getElementById('preview-monto').textContent = montoFmt;
-      document.getElementById('resumen-cliente').textContent = estado.nombreCliente;
-      document.getElementById('resumen-monto').textContent = montoFmt;
-      document.getElementById('pagador-pse-texto').textContent = estado.nombreCliente;
-      document.getElementById('banco-elegido-texto').textContent = estado.banco;
-      document.getElementById('nequi-nombre').value = estado.nombreCliente;
-      document.getElementById('nequi-monto-texto').textContent = montoFmt;
-      document.getElementById('breb-monto-texto').textContent = montoFmt;
-      document.getElementById('llave-autorizada-valor').textContent = estado.llavePago;
-
-      const badge = document.getElementById('codigo-sesion-badge');
-      if (estado.code && estado.step !== 'vista-datos' && estado.step !== 'vista-error') {
-        badge.textContent = estado.code;
-        badge.classList.remove('hidden');
-      } else {
-        badge.classList.add('hidden');
-      }
-    }
-
-    function mostrarVista(id, emitirNuevoLink) {
-      estado.step = id;
-      vistas.forEach(v => {
-        document.getElementById(v).classList.toggle('hidden', v !== id);
-      });
-      sincronizarUI();
-      guardarEstado();
-
-      if (id !== 'vista-datos' && id !== 'vista-error') {
-        if (emitirNuevoLink || !estado.code) {
-          estado.code = generarCodigoUnico();
-          guardarEstado();
-          sincronizarUI();
-        }
-        actualizarUrlUnica(estado.code, id);
-      }
-    }
-
-    window.addEventListener('popstate', () => {
-      if (estado.step !== 'vista-datos') {
-        mostrarVista('vista-error', false);
-      }
-    });
-
+    const montoInput = document.getElementById('monto-cobro');
     montoInput.addEventListener('input', () => {
       document.getElementById('preview-monto').textContent = formatCOP(montoInput.value);
     });
 
-    document.getElementById('btn-continuar-metodos').addEventListener('click', () => {
+    function sincronizarResumen() {
+      const montoFmt = formatCOP(montoCobro);
+      document.getElementById('resumen-cliente').textContent = nombreCliente;
+      document.getElementById('resumen-monto').textContent = montoFmt;
+      document.getElementById('pagador-pse-texto').textContent = nombreCliente;
+      document.getElementById('nequi-nombre').value = nombreCliente;
+      document.getElementById('nequi-monto-texto').textContent = montoFmt;
+      document.getElementById('breb-monto-texto').textContent = montoFmt;
+      document.getElementById('llave-autorizada-valor').textContent = llavePago;
+    }
+
+    document.getElementById('btn-continuar-metodos').addEventListener('click', async () => {
       const nombre = document.getElementById('nombre-cliente').value.trim();
       const monto = Number(montoInput.value);
       const llave = document.getElementById('llave-pago').value.trim();
@@ -581,20 +599,45 @@
         return;
       }
 
-      estado.nombreCliente = nombre;
-      estado.montoCobro = monto;
-      estado.llavePago = llave;
+      nombreCliente = nombre;
+      montoCobro = monto;
+      llavePago = llave;
+      sincronizarResumen();
 
-      mostrarVista('vista-metodos', true);
+      const code = generarCodigoUnico();
+      const link = construirLinkUnico(code, 'vista-metodos', {
+        nombreCliente,
+        montoCobro,
+        llavePago
+      });
+      ultimoLinkGenerado = link;
+
+      try {
+        sessionStorage.setItem(STORAGE_PREFIX + code, 'used');
+      } catch (_) {}
+
+      const copiado = await copiarAlPortapapeles(link);
+      const banner = document.getElementById('link-banner');
+      document.getElementById('texto-link-generado').textContent = link;
+      document.getElementById('estado-copiado').textContent = copiado ? 'Copiado' : 'Listo para copiar';
+      banner.classList.remove('hidden');
+
+      mostrarVista('vista-metodos');
+    });
+
+    document.getElementById('btn-copiar-link').addEventListener('click', async () => {
+      if (!ultimoLinkGenerado) return;
+      const ok = await copiarAlPortapapeles(ultimoLinkGenerado);
+      document.getElementById('estado-copiado').textContent = ok ? 'Copiado' : 'Error al copiar';
     });
 
     document.querySelectorAll('.option-item').forEach(btn => {
       btn.addEventListener('click', () => {
         const method = btn.dataset.method;
-        if (method === 'pse') mostrarVista('vista-pse-bancos', false);
-        if (method === 'nequi') mostrarVista('vista-nequi', false);
-        if (method === 'breb') mostrarVista('vista-breb', false);
-        if (method === 'efecty') mostrarVista('vista-efecty', false);
+        if (method === 'pse') mostrarVista('vista-pse-bancos');
+        if (method === 'nequi') mostrarVista('vista-nequi');
+        if (method === 'breb') mostrarVista('vista-breb');
+        if (method === 'efecty') mostrarVista('vista-efecty');
       });
     });
 
@@ -604,13 +647,14 @@
         alert('Selecciona un banco.');
         return;
       }
-      estado.banco = banco;
+      document.getElementById('banco-elegido-texto').textContent = banco;
+      document.getElementById('pagador-pse-texto').textContent = nombreCliente;
       document.getElementById('llave-autorizada-box').classList.add('hidden');
-      mostrarVista('vista-pse-llave', false);
+      mostrarVista('vista-pse-llave');
     });
 
     document.getElementById('btn-generar-llave').addEventListener('click', () => {
-      document.getElementById('llave-autorizada-valor').textContent = estado.llavePago;
+      document.getElementById('llave-autorizada-valor').textContent = llavePago;
       document.getElementById('llave-autorizada-box').classList.remove('hidden');
     });
 
@@ -621,24 +665,31 @@
         alert('Completa el número de teléfono y el correo electrónico.');
         return;
       }
-      mostrarVista('vista-nequi-espera', false);
+      mostrarVista('vista-nequi-espera');
     });
 
-    (function init() {
-      try {
-        const raw = sessionStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const saved = JSON.parse(raw);
-          if (saved && saved.step && saved.step !== 'vista-datos') {
-            estado = Object.assign({}, estado, saved);
-            mostrarVista('vista-error', false);
-            return;
-          }
-        }
-      } catch (_) {}
+    // Si se abre un enlace con ?link=... y ya fue usado en esta sesión, bloquea
+    (function verificarEnlace() {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('link');
+      const d = params.get('d');
+      if (!code || !d) return;
 
-      document.getElementById('preview-monto').textContent = formatCOP(montoInput.value);
-      mostrarVista('vista-datos', false);
+      try {
+        if (sessionStorage.getItem(STORAGE_PREFIX + code) === 'used') {
+          mostrarVista('vista-error');
+          return;
+        }
+        const parsed = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(d)))));
+        nombreCliente = parsed.nombreCliente || '';
+        montoCobro = Number(parsed.montoCobro) || 147000;
+        llavePago = parsed.llavePago || '0093378214';
+        sincronizarResumen();
+        sessionStorage.setItem(STORAGE_PREFIX + code, 'used');
+        mostrarVista(parsed.step || 'vista-metodos');
+      } catch (_) {
+        mostrarVista('vista-error');
+      }
     })();
   </script>
 </body>
