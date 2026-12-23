@@ -1,1 +1,0 @@
-# -cashier.copaylia.com-plink-cashier-en_data-cdsnlTAgJ-4852BwK848UlasJmGb-2F5pvy018hasf629adsad81ftrg
