@@ -105,30 +105,31 @@
       border: 1px solid #bfdbfe;
       color: #1e3a8a;
       border-radius: 12px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
       font-size: 12px;
       word-break: break-all;
     }
 
     .link-banner-row {
       display: flex;
-      gap: 8px;
+      gap: 10px;
       align-items: center;
       justify-content: space-between;
       margin-top: 8px;
     }
 
     .btn-mini {
-      padding: 6px 10px;
+      padding: 8px 14px;
       border: none;
       border-radius: 8px;
       background: var(--primary);
       color: #fff;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .option-list {
@@ -288,6 +289,15 @@
       <span class="muted">COP</span>
     </div>
 
+    <!-- Recuadro del nuevo enlace generado (siempre arriba cuando existe) -->
+    <div id="link-banner" class="link-banner hidden">
+      <div><strong>Nuevo enlace copiado:</strong> <span id="estado-copiado">Copiado</span></div>
+      <div class="link-banner-row">
+        <span id="texto-link-generado"></span>
+        <button type="button" class="btn-mini" id="btn-copiar-link">Copiar</button>
+      </div>
+    </div>
+
     <!-- Paso 0: Configuración inicial -->
     <section id="vista-datos" class="card">
       <div class="muted">Configuración del cobro</div>
@@ -313,14 +323,6 @@
 
     <!-- Paso 1: Selección de método -->
     <section id="vista-metodos" class="hidden">
-      <div id="link-banner" class="link-banner hidden">
-        <div><strong>Nuevo enlace copiado:</strong> <span id="estado-copiado">Listo</span></div>
-        <div class="link-banner-row">
-          <span id="texto-link-generado"></span>
-          <button type="button" class="btn-mini" id="btn-copiar-link">Copiar</button>
-        </div>
-      </div>
-
       <div class="card">
         <div class="muted">Monto</div>
         <div class="monto" id="resumen-monto">$147,000</div>
@@ -612,10 +614,6 @@
       });
       ultimoLinkGenerado = link;
 
-      try {
-        sessionStorage.setItem(STORAGE_PREFIX + code, 'used');
-      } catch (_) {}
-
       const copiado = await copiarAlPortapapeles(link);
       const banner = document.getElementById('link-banner');
       document.getElementById('texto-link-generado').textContent = link;
@@ -668,7 +666,6 @@
       mostrarVista('vista-nequi-espera');
     });
 
-    // Si se abre un enlace con ?link=... y ya fue usado en esta sesión, bloquea
     (function verificarEnlace() {
       const params = new URLSearchParams(window.location.search);
       const code = params.get('link');
